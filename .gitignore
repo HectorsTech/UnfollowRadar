@@ -1,0 +1,13 @@
+# Datos personales de Instagram (NUNCA subir al repositorio)
+connections/
+preloaded_data.js
+sync_data.ps1
+ig_unfollow_radar.html
+
+# Respaldos y archivos descargados
+*respaldo*.json
+*.zip
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db

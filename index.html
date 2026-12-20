@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IG Unfollow Radar — Limpieza Rápida, Segura y 100% Local</title>
+  <meta name="description" content="Descubre quién no te sigue de vuelta en Instagram sin dar tu contraseña y sin descargar programas. Arrastra tu ZIP oficial y limpia de forma segura en tu navegador." />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip para leer el .zip de Instagram directo en el navegador (100% local) -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <!-- Fuentes Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #07090f;
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(6, 182, 212, 0.09), transparent 38%),
+        radial-gradient(circle at 85% 10%, rgba(139, 92, 246, 0.09), transparent 38%);
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #07090f; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    .dropzone-active {
+      border-color: #06b6d4 !important;
+      background-color: rgba(6, 182, 212, 0.1) !important;
+      transform: scale(1.005);
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeSlideIn 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Contenedor de Notificaciones Toast -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal de Confirmación Personalizado -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-fade-in">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-white">Confirmar acción</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-300 leading-relaxed mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Cancelar</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition shadow-lg shadow-rose-900/30">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra de Navegación Superior -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-violet-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 12l4.5 -4.5" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">IG Unfollow Radar</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              100% Privado · Sin Servidor
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Sin contraseñas · Sin instalar nada · Todo corre en tu navegador</p>
+        </div>
+      </div>
+
+      <!-- Acciones de Portabilidad y Respaldo -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-export-backup" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 transition" title="Exportar Whitelist y progreso">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span class="hidden sm:inline">Exportar Respaldo</span>
+        </button>
+
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 transition cursor-pointer" title="Importar respaldo JSON">
+          <svg class="w-4 h-4 text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span class="hidden sm:inline">Importar</span>
+          <input id="input-import-backup" type="file" accept=".json" class="hidden" />
+        </label>
+
+        <button id="btn-reset-data" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 transition" title="Reiniciar todos los datos">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          <span class="hidden sm:inline">Reiniciar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- SECCIÓN 1: Carga Ultra Sencilla (ZIP directo o JSON) -->
+    <section id="upload-section" class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-cyan-500/15 text-cyan-400 text-xs font-mono flex items-center justify-center border border-cyan-500/30">1</span>
+            Sube tu archivo de Instagram
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Tus archivos se leen localmente en tu computadora y nunca se suben a internet.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-load-demo" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-cyan-600 to-violet-600 hover:from-cyan-500 hover:to-violet-500 text-white transition shadow-lg shadow-cyan-900/25">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Probar con datos Demo
+          </button>
+          <button id="btn-toggle-upload" class="hidden px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+            Ocultar panel
+          </button>
+        </div>
+      </div>
+
+      <div id="upload-body" class="space-y-5 mt-5">
+        <!-- Dropzone Principal: ZIP Directo -->
+        <div id="dropzone-zip" class="relative border-2 border-dashed border-cyan-500/40 hover:border-cyan-400 rounded-2xl p-7 sm:p-8 bg-gradient-to-br from-slate-950/90 to-slate-900/70 transition cursor-pointer group text-center">
+          <input id="input-zip" type="file" accept=".zip,.json" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-600/20 border border-cyan-500/30 flex items-center justify-center text-cyan-300 mx-auto mb-3.5 group-hover:scale-105 transition shadow-lg shadow-cyan-900/20">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+          </div>
+          <p class="text-base sm:text-lg font-bold text-white">Arrastra aquí el archivo <code class="font-mono text-cyan-400">.zip</code> de Instagram</p>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl mx-auto">
+            No necesitas descomprimir nada. La página extrae automáticamente tus seguidores, seguidos y solicitudes pendientes en segundos.
+          </p>
+          <div id="status-zip" class="mt-3 text-xs font-medium text-slate-400 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            Haz clic o arrastra tu <code class="font-mono text-slate-200">instagram-*.zip</code> aquí
+          </div>
+        </div>
+
+        <!-- Guía rápida de 4 pasos -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3.5">
+            <span class="inline-block text-[11px] font-mono font-bold text-cyan-400 mb-1">PASO 1</span>
+            <p class="text-xs text-slate-300 leading-relaxed">En Instagram ve a <strong class="text-white">Configuración → Centro de cuentas → Tu información y permisos → Descargar tu información</strong>.</p>
+          </div>
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3.5">
+            <span class="inline-block text-[11px] font-mono font-bold text-cyan-400 mb-1">PASO 2</span>
+            <p class="text-xs text-slate-300 leading-relaxed">Elige <strong class="text-white">Parte de tu información</strong> y marca únicamente <strong class="text-cyan-300">Seguidores y seguidos</strong>.</p>
+          </div>
+          <div class="bg-slate-950/60 border border-amber-500/30 rounded-xl p-3.5">
+            <span class="inline-block text-[11px] font-mono font-bold text-amber-400 mb-1">PASO 3 (MUY IMPORTANTE)</span>
+            <p class="text-xs text-slate-300 leading-relaxed">En <em>Intervalo</em> elige <strong class="text-amber-300">Desde el principio</strong> (no "Último año") y en <em>Formato</em> elige <strong class="text-cyan-300">JSON</strong>.</p>
+          </div>
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3.5">
+            <span class="inline-block text-[11px] font-mono font-bold text-emerald-400 mb-1">PASO 4</span>
+            <p class="text-xs text-slate-300 leading-relaxed">Descarga el <strong class="text-white">.zip</strong> que te llega al correo y arrástralo al recuadro de arriba. ¡Listo!</p>
+          </div>
+        </div>
+
+        <!-- Opción alternativa: subir JSONs sueltos -->
+        <details class="group bg-slate-950/50 border border-slate-800/80 rounded-xl overflow-hidden">
+          <summary class="flex items-center justify-between px-4 py-3 text-xs font-medium text-slate-400 hover:text-slate-200 cursor-pointer select-none">
+            <span>¿Ya descomprimiste el ZIP? Sube <code class="font-mono text-slate-300">followers_1.json</code> y <code class="font-mono text-slate-300">following.json</code> manualmente</span>
+            <svg class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <div class="p-4 pt-2 border-t border-slate-800/60 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div id="dropzone-followers" class="relative border-2 border-dashed border-slate-700 hover:border-cyan-500/60 rounded-xl p-4 bg-slate-950/60 transition cursor-pointer">
+              <input id="input-followers" type="file" accept=".json" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              <p class="text-xs font-semibold text-white">Seguidores (<code class="font-mono text-cyan-400">followers_1.json</code>)</p>
+              <div id="status-followers" class="mt-2 text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-slate-600"></span> Sin cargar
+              </div>
+            </div>
+            <div id="dropzone-following" class="relative border-2 border-dashed border-slate-700 hover:border-violet-500/60 rounded-xl p-4 bg-slate-950/60 transition cursor-pointer">
+              <input id="input-following" type="file" accept=".json" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              <p class="text-xs font-semibold text-white">Seguidos (<code class="font-mono text-violet-400">following.json</code>)</p>
+              <div id="status-following" class="mt-2 text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-slate-600"></span> Sin cargar
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ALERTA AUTOMÁTICA: Detección de exportación de "Solo Último Año" -->
+    <section id="incomplete-export-alert" class="hidden bg-rose-950/50 border border-rose-500/50 rounded-2xl p-4 sm:p-5 shadow-xl animate-fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+          </div>
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-rose-200">¡Alto! Parece que solo descargaste tus seguidores del último año</h3>
+            <p id="incomplete-export-text" class="text-xs sm:text-sm text-rose-100/85 mt-1 leading-relaxed"></p>
+            <p class="text-xs text-rose-200/80 mt-2">
+              <strong>Cómo corregirlo:</strong> pide una nueva descarga en Instagram cambiando el intervalo a <strong>"Desde el principio" (All time)</strong> y arrastra el nuevo <code>.zip</code> arriba.
+            </p>
+          </div>
+        </div>
+        <button id="btn-dismiss-alert" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 shrink-0 self-start transition">
+          Entendido
+        </button>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 2: Dashboard, Lote Diario Seguro y Estadísticas -->
+    <section id="dashboard-section" class="hidden space-y-5 animate-fade-in">
+      <!-- Tarjetas de métricas -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs font-medium text-slate-400">Siguiendo</p>
+          <p id="stat-following" class="text-2xl font-extrabold text-white mt-1 font-mono">0</p>
+        </div>
+        <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs font-medium text-slate-400">Seguidores</p>
+          <p id="stat-followers" class="text-2xl font-extrabold text-cyan-400 mt-1 font-mono">0</p>
+        </div>
+        <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs font-medium text-slate-400">Mutuos</p>
+          <p id="stat-mutuals" class="text-2xl font-extrabold text-violet-400 mt-1 font-mono">0</p>
+        </div>
+        <div class="bg-slate-900/75 border border-amber-500/25 rounded-2xl p-4">
+          <p class="text-xs font-medium text-amber-300/90">Pendientes</p>
+          <p id="stat-pending" class="text-2xl font-extrabold text-amber-400 mt-1 font-mono">0</p>
+        </div>
+        <div class="bg-slate-900/75 border border-emerald-500/25 rounded-2xl p-4">
+          <p class="text-xs font-medium text-emerald-300/90">Whitelist (VIP)</p>
+          <p id="stat-whitelist" class="text-2xl font-extrabold text-emerald-400 mt-1 font-mono">0</p>
+        </div>
+        <div class="bg-slate-900/75 border border-rose-500/25 rounded-2xl p-4">
+          <p class="text-xs font-medium text-rose-300/90">Unfollowed</p>
+          <p id="stat-unfollowed" class="text-2xl font-extrabold text-rose-400 mt-1 font-mono">0</p>
+        </div>
+      </div>
+
+      <!-- Panel Doble: Lote Diario Seguro + Progreso Total -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div id="daily-batch-card" class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="daily-status-dot"></span>
+              <span class="text-xs sm:text-sm font-bold text-white">Lote Diario Seguro (Anti-bloqueo)</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-400">Meta/día:</span>
+              <select id="daily-limit-select" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 font-mono text-xs cursor-pointer">
+                <option value="30">30 (Ultra seguro)</option>
+                <option value="50" selected>50 (Recomendado)</option>
+                <option value="80">80 (Moderado)</option>
+                <option value="100">100 (Cuenta antigua)</option>
+                <option value="150">150 (En 3 tandas)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span id="daily-label" class="font-mono font-semibold text-emerald-400">0 / 50 unfollows hoy</span>
+            <span id="daily-eta" class="text-slate-400">Estimado: —</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="daily-bar" class="h-full bg-emerald-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+          </div>
+          <p id="daily-tip" class="text-[11px] text-slate-400">Ritmo seguro: haz pausas cortas entre bloques de 5–10 perfiles para evitar bloqueos temporales de Instagram.</p>
+        </div>
+
+        <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-2.5">
+          <div class="flex items-center justify-between text-xs sm:text-sm">
+            <span class="font-bold text-white">Progreso total de limpieza</span>
+            <span id="progress-label" class="font-mono font-semibold text-cyan-400">0% (0 / 0)</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-cyan-500 via-violet-500 to-emerald-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Tip: usa <strong class="text-violet-300">Triage (Teclado)</strong> para ir a toda velocidad con <kbd class="px-1 rounded bg-slate-800 font-mono">O</kbd>, <kbd class="px-1 rounded bg-slate-800 font-mono">U</kbd> y <kbd class="px-1 rounded bg-slate-800 font-mono">K</kbd>.
+          </p>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 3: Controles, Pestañas, Categorías y Modos de Trabajo -->
+      <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div class="flex flex-wrap gap-2" role="tablist">
+            <button data-tab="pending" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+              Pendientes <span id="badge-pending" class="px-1.5 py-0.5 rounded-md text-[11px] font-mono bg-slate-800">0</span>
+            </button>
+            <button data-tab="whitelist" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+              Whitelist (VIP) <span id="badge-whitelist" class="px-1.5 py-0.5 rounded-md text-[11px] font-mono bg-slate-800">0</span>
+            </button>
+            <button data-tab="unfollowed" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+              Dejados de seguir <span id="badge-unfollowed" class="px-1.5 py-0.5 rounded-md text-[11px] font-mono bg-slate-800">0</span>
+            </button>
+            <button data-tab="requests" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+              Solicitudes sin aceptar <span id="badge-requests" class="px-1.5 py-0.5 rounded-md text-[11px] font-mono bg-slate-800">0</span>
+            </button>
+          </div>
+
+          <div class="inline-flex p-1 rounded-xl bg-slate-950 border border-slate-800 self-start lg:self-auto">
+            <button id="mode-list-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+              Lista Rápida
+            </button>
+            <button id="mode-triage-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              Triage (Teclado)
+            </button>
+          </div>
+        </div>
+
+        <!-- Categorías Inteligentes -->
+        <div id="category-bar" class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-400 mr-1">Categoría:</span>
+          <button data-cat="all" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+            Todas <span id="cat-count-all" class="ml-1 font-mono opacity-80">0</span>
+          </button>
+          <button data-cat="personal" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+            👤 Personales <span id="cat-count-personal" class="ml-1 font-mono opacity-80">0</span>
+          </button>
+          <button data-cat="tech" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+            ⚡ Tech / IA / Ciencia <span id="cat-count-tech" class="ml-1 font-mono opacity-80">0</span>
+          </button>
+          <button data-cat="brands" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+            🏢 Marcas / Medios <span id="cat-count-brands" class="ml-1 font-mono opacity-80">0</span>
+          </button>
+          <button data-cat="arts" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+            🎨 Música / Arte <span id="cat-count-arts" class="ml-1 font-mono opacity-80">0</span>
+          </button>
+        </div>
+
+        <!-- Búsqueda, Año, Orden y Acciones en Lote -->
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="search-input" type="text" placeholder="Buscar por @username..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none text-sm text-white placeholder-slate-500 transition" />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="year-select" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none text-xs sm:text-sm text-slate-200 cursor-pointer">
+              <option value="all">Todos los años</option>
+              <option value="old">2021 o antes (Antiguas)</option>
+              <option value="2022-2023">2022 – 2023</option>
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+            </select>
+
+            <select id="sort-select" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none text-xs sm:text-sm text-slate-200 cursor-pointer">
+              <option value="oldest">Más antiguos primero</option>
+              <option value="newest">Más recientes primero</option>
+              <option value="az">Alfabético (A - Z)</option>
+            </select>
+
+            <button id="btn-open-batch" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-300 transition" title="Abre los primeros 5 perfiles visibles en pestañas nuevas">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              Abrir lote de 5
+            </button>
+
+            <button id="btn-bulk-whitelist" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              Whitelist visibles (<span id="bulk-count">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- VISTA 1: Lista Rápida -->
+        <div id="view-list" class="space-y-2 pt-1"></div>
+
+        <!-- Paginación -->
+        <div id="pagination-bar" class="hidden flex items-center justify-between pt-3 border-t border-slate-800/80 text-xs text-slate-400">
+          <span id="pagination-info">Mostrando 0 de 0</span>
+          <button id="btn-load-more" class="px-4 py-2 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Cargar 50 más
+          </button>
+        </div>
+
+        <!-- VISTA 2: Modo Triage -->
+        <div id="view-triage" class="hidden py-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800/70 py-4 text-center text-xs text-slate-500 px-4">
+    IG Unfollow Radar · Código abierto · 100% local en tu navegador (<code class="text-slate-400">localStorage</code>) · Tus datos nunca salen de tu computadora.
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'ig_unfollow_radar_v2';
+    const PAGE_SIZE = 50;
+
+    const CATEGORY_RULES = {
+      tech: [
+        'tech', 'dev', 'code', 'coding', 'coder', 'ai', 'ia', 'robot', 'robotics', 'lab', 'labs',
+        'engineering', 'engineer', 'ing', 'science', 'ciencia', 'hardware', 'software', 'cyber',
+        'sec', 'hack', 'hacking', 'data', 'cloud', 'space', 'nasa', 'linux', 'github', 'git',
+        'algoritm', 'math', 'physics', 'fisica', 'quantum', 'cnc', 'arduino', 'maker', 'makers',
+        '3d', 'iot', 'bot', 'claude', 'gpt', 'openai', 'python', 'js', 'rust', 'mit', 'ieee',
+        'escom', 'unam', 'ipn', 'ipicyt', 'invent', 'debug', 'shell', 'circuit', 'electro', 'mech',
+        'mecatron', 'astro', 'bio', 'chem', 'crypto', 'web3', 'stack', 'bytes', 'pixel', 'sys'
+      ],
+      arts: [
+        'music', 'musica', 'piano', 'pianist', 'guitar', 'dj', 'band', 'rock', 'jazz', 'metal',
+        'records', 'sound', 'audio', 'beats', 'synth', 'art', 'arte', 'draw', 'paint', 'sketch',
+        'photo', 'foto', 'fotografia', 'film', 'films', 'cinema', 'cine', 'video', 'vlog', 'comic',
+        'anime', 'manga', 'meme', 'memes', 'tattoo', 'tatuaje', 'ink', 'dance', 'teatro', 'poet',
+        'book', 'libros', 'design', 'diseno', 'ilustra', 'visual', 'creative', 'creativo', 'vevo',
+        'fest', 'museum', 'museo', 'gallery', 'galeria'
+      ],
+      brands: [
+        'official', 'oficial', 'news', 'noticias', 'media', 'studio', 'studios', 'agency', 'agencia',
+        'magazine', 'revista', 'tv', 'radio', 'club', 'shop', 'store', 'tienda', 'mx', 'mexico',
+        'cdmx', 'gdl', 'mty', 'hq', 'biz', 'brand', 'marca', 'grill', 'parrill', 'food', 'comida',
+        'carne', 'taco', 'cafe', 'coffee', 'bar', 'restaur', 'kitchen', 'cocina', 'chef', 'fit',
+        'fitness', 'gym', 'sport', 'sports', 'biker', 'moto', 'auto', 'cars', 'racing', 'esports',
+        'gaming', 'gamer', 'app', 'digital', 'podcast', 'daily', 'hub', 'insider', 'pro', 'corp',
+        'group', 'grupo', 'team', 'equipo', 'academy', 'academia', 'school', 'escuela', 'cursos',
+        'wear', 'fashion', 'moda', 'style', 'shoes', 'sneaker', 'watch', 'travel', 'viajes',
+        'hotel', 'real', 'estate', 'market', 'finance', 'invest', 'startup', 'ventures', 'events'
+      ]
+    };
+
+    const CATEGORY_META = {
+      tech: { label: '⚡ Tech / IA', cls: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
+      brands: { label: '🏢 Marca / Medio', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+      arts: { label: '🎨 Música / Arte', cls: 'bg-pink-500/15 text-pink-300 border-pink-500/30' },
+      personal: { label: '👤 Personal', cls: 'bg-slate-800/80 text-slate-300 border-slate-700' }
+    };
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    let state = {
+      followers: [],
+      followersDateRange: null, // { min, max } en segundos UNIX para detectar export parcial de 1 año
+      following: [],
+      pendingRequests: [],
+      whitelist: [],
+      unfollowed: [],
+      cancelledRequests: [],
+      dailyLog: { date: getTodayKey(), count: 0 },
+      dailyLimit: 50,
+      alertDismissed: false,
+      activeTab: 'pending',
+      activeCategory: 'all',
+      yearFilter: 'all',
+      viewMode: 'list',
+      searchQuery: '',
+      sortBy: 'oldest',
+      visibleLimit: PAGE_SIZE,
+      triageIndex: 0,
+      skippedInSession: new Set(),
+      undoStack: []
+    };
+
+    const el = {
+      uploadBody: document.getElementById('upload-body'),
+      btnToggleUpload: document.getElementById('btn-toggle-upload'),
+      dropZip: document.getElementById('dropzone-zip'),
+      inputZip: document.getElementById('input-zip'),
+      statusZip: document.getElementById('status-zip'),
+      dropFollowers: document.getElementById('dropzone-followers'),
+      dropFollowing: document.getElementById('dropzone-following'),
+      inputFollowers: document.getElementById('input-followers'),
+      inputFollowing: document.getElementById('input-following'),
+      statusFollowers: document.getElementById('status-followers'),
+      statusFollowing: document.getElementById('status-following'),
+      btnLoadDemo: document.getElementById('btn-load-demo'),
+      btnExportBackup: document.getElementById('btn-export-backup'),
+      inputImportBackup: document.getElementById('input-import-backup'),
+      btnResetData: document.getElementById('btn-reset-data'),
+      incompleteAlert: document.getElementById('incomplete-export-alert'),
+      incompleteText: document.getElementById('incomplete-export-text'),
+      btnDismissAlert: document.getElementById('btn-dismiss-alert'),
+      dashboardSection: document.getElementById('dashboard-section'),
+      statFollowing: document.getElementById('stat-following'),
+      statFollowers: document.getElementById('stat-followers'),
+      statMutuals: document.getElementById('stat-mutuals'),
+      statPending: document.getElementById('stat-pending'),
+      statWhitelist: document.getElementById('stat-whitelist'),
+      statUnfollowed: document.getElementById('stat-unfollowed'),
+      dailyBatchCard: document.getElementById('daily-batch-card'),
+      dailyStatusDot: document.getElementById('daily-status-dot'),
+      dailyLimitSelect: document.getElementById('daily-limit-select'),
+      dailyLabel: document.getElementById('daily-label'),
+      dailyEta: document.getElementById('daily-eta'),
+      dailyBar: document.getElementById('daily-bar'),
+      dailyTip: document.getElementById('daily-tip'),
+      progressLabel: document.getElementById('progress-label'),
+      progressBar: document.getElementById('progress-bar'),
+      badgePending: document.getElementById('badge-pending'),
+      badgeWhitelist: document.getElementById('badge-whitelist'),
+      badgeUnfollowed: document.getElementById('badge-unfollowed'),
+      badgeRequests: document.getElementById('badge-requests'),
+      categoryBar: document.getElementById('category-bar'),
+      catCountAll: document.getElementById('cat-count-all'),
+      catCountPersonal: document.getElementById('cat-count-personal'),
+      catCountTech: document.getElementById('cat-count-tech'),
+      catCountBrands: document.getElementById('cat-count-brands'),
+      catCountArts: document.getElementById('cat-count-arts'),
+      modeListBtn: document.getElementById('mode-list-btn'),
+      modeTriageBtn: document.getElementById('mode-triage-btn'),
+      searchInput: document.getElementById('search-input'),
+      yearSelect: document.getElementById('year-select'),
+      sortSelect: document.getElementById('sort-select'),
+      btnOpenBatch: document.getElementById('btn-open-batch'),
+      btnBulkWhitelist: document.getElementById('btn-bulk-whitelist'),
+      bulkCount: document.getElementById('bulk-count'),
+      viewList: document.getElementById('view-list'),
+      paginationBar: document.getElementById('pagination-bar'),
+      paginationInfo: document.getElementById('pagination-info'),
+      btnLoadMore: document.getElementById('btn-load-more'),
+      viewTriage: document.getElementById('view-triage'),
+      toastContainer: document.getElementById('toast-container'),
+      confirmModal: document.getElementById('confirm-modal'),
+      confirmTitle: document.getElementById('confirm-title'),
+      confirmMessage: document.getElementById('confirm-message'),
+      confirmCancel: document.getElementById('confirm-cancel'),
+      confirmOk: document.getElementById('confirm-ok'),
+    };
+
+    // =========================================================================
+    // UTILIDADES
+    // =========================================================================
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'border-cyan-500/40 bg-slate-900 text-cyan-100',
+        success: 'border-emerald-500/40 bg-slate-900 text-emerald-100',
+        warning: 'border-amber-500/40 bg-slate-900 text-amber-100',
+        error: 'border-rose-500/40 bg-slate-900 text-rose-100'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium animate-fade-in flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3600);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      el.confirmTitle.textContent = title;
+      el.confirmMessage.textContent = message;
+      el.confirmModal.classList.remove('hidden');
+      el.confirmModal.classList.add('flex');
+      const cleanup = () => {
+        el.confirmModal.classList.add('hidden');
+        el.confirmModal.classList.remove('flex');
+        el.confirmOk.onclick = null;
+        el.confirmCancel.onclick = null;
+      };
+      el.confirmCancel.onclick = cleanup;
+      el.confirmOk.onclick = () => { cleanup(); onConfirm(); };
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function getYear(timestamp) {
+      if (!timestamp) return 0;
+      const ms = timestamp < 1e12 ? timestamp * 1000 : timestamp;
+      const d = new Date(ms);
+      return isNaN(d.getTime()) ? 0 : d.getFullYear();
+    }
+
+    function formatDate(timestamp) {
+      if (!timestamp) return 'Fecha desconocida';
+      const ms = timestamp < 1e12 ? timestamp * 1000 : timestamp;
+      const date = new Date(ms);
+      if (isNaN(date.getTime())) return 'Fecha desconocida';
+      return date.toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    function matchesKeywordList(lower, keywords) {
+      return keywords.some(kw => {
+        if (kw.length >= 4 && lower.includes(kw)) return true;
+        const regex = new RegExp(`(^|[._\\d])${kw}([._\\d]|$)`, 'i');
+        return regex.test(lower);
+      });
+    }
+
+    function classifyAccount(username) {
+      const lower = username.toLowerCase();
+      if (matchesKeywordList(lower, CATEGORY_RULES.tech)) return 'tech';
+      if (matchesKeywordList(lower, CATEGORY_RULES.arts)) return 'arts';
+      if (matchesKeywordList(lower, CATEGORY_RULES.brands)) return 'brands';
+      return 'personal';
+    }
+
+    function ensureDailyLogCurrent() {
+      const today = getTodayKey();
+      if (!state.dailyLog || state.dailyLog.date !== today) {
+        state.dailyLog = { date: today, count: 0 };
+      }
+    }
+
+    function incrementDailyCount(delta = 1) {
+      ensureDailyLogCurrent();
+      state.dailyLog.count = Math.max(0, (state.dailyLog.count || 0) + delta);
+    }
+
+    function computeTimestampRange(entries) {
+      let min = Infinity, max = -Infinity;
+      for (const e of entries) {
+        const ts = Number(e.timestamp) || 0;
+        if (ts > 1e8) {
+          const sec = ts > 1e12 ? Math.floor(ts / 1000) : ts;
+          if (sec < min) min = sec;
+          if (sec > max) max = sec;
+        }
+      }
+      return min < Infinity ? { min, max } : null;
+    }
+
+    function detectIncompleteExport() {
+      if (!state.followersDateRange || state.following.length === 0) return null;
+      const followingRange = computeTimestampRange(state.following);
+      if (!followingRange) return null;
+
+      const followersSpanDays = (state.followersDateRange.max - state.followersDateRange.min) / 86400;
+      const gapDays = (state.followersDateRange.min - followingRange.min) / 86400;
+
+      // Si followers cubre <= ~13 meses y following empieza > 6 meses antes que followers
+      if (followersSpanDays <= 390 && gapDays > 180) {
+        return {
+          followersMin: state.followersDateRange.min,
+          followersMax: state.followersDateRange.max,
+          followingMin: followingRange.min
+        };
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // PARSER ROBUSTO DE ZIP Y JSON DE INSTAGRAM
+    // =========================================================================
+
+    function extractUsernameFromHref(href) {
+      if (!href || typeof href !== 'string') return '';
+      try {
+        let cleaned = href.trim()
+          .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+          .replace(/^\/?_u\//i, '')
+          .split('?')[0].split('/')[0];
+        return cleaned.replace(/^@/, '').trim().toLowerCase();
+      } catch { return ''; }
+    }
+
+    function parseInstagramJson(rawData) {
+      let items = [];
+      if (Array.isArray(rawData)) {
+        items = rawData;
+      } else if (rawData && typeof rawData === 'object') {
+        if (Array.isArray(rawData.relationships_followers)) items = rawData.relationships_followers;
+        else if (Array.isArray(rawData.relationships_following)) items = rawData.relationships_following;
+        else {
+          const firstArrayKey = Object.keys(rawData).find(k => Array.isArray(rawData[k]));
+          if (firstArrayKey) items = rawData[firstArrayKey];
+        }
+      }
+
+      const parsed = [];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const sld = Array.isArray(item.string_list_data) && item.string_list_data.length > 0 ? item.string_list_data[0] : null;
+        let username = '';
+        if (sld && sld.value) username = String(sld.value).replace(/^@/, '').trim().toLowerCase();
+        else if (item.title && typeof item.title === 'string' && item.title.trim()) username = item.title.replace(/^@/, '').trim().toLowerCase();
+        else if (sld && sld.href) username = extractUsernameFromHref(sld.href);
+        if (!username) continue;
+        const timestamp = (sld && sld.timestamp) || item.timestamp || 0;
+        const href = (sld && sld.href) || `https://www.instagram.com/${username}/`;
+        parsed.push({ username, timestamp: Number(timestamp) || 0, href });
+      }
+      return parsed;
+    }
+
+    function parsePendingRequestsJson(rawData) {
+      let items = Array.isArray(rawData)
+        ? rawData
+        : (rawData && Array.isArray(rawData.relationships_follow_requests_sent) ? rawData.relationships_follow_requests_sent : []);
+      const parsed = [];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        let username = '';
+        let name = '';
+        if (Array.isArray(item.label_values)) {
+          for (const lv of item.label_values) {
+            if (lv.label === 'Nombre de usuario' || lv.label === 'Username') username = lv.value || '';
+            else if (lv.label === 'Nombre' || lv.label === 'Name') name = lv.value || '';
+          }
+        } else if (Array.isArray(item.string_list_data) && item.string_list_data[0]) {
+          username = item.string_list_data[0].value || extractUsernameFromHref(item.string_list_data[0].href);
+        }
+        username = String(username).replace(/^@/, '').trim().toLowerCase();
+        if (!username) continue;
+        const ts = item.timestamp || (item.string_list_data && item.string_list_data[0] && item.string_list_data[0].timestamp) || 0;
+        parsed.push({ username, name, timestamp: Number(ts) || 0, href: `https://www.instagram.com/${username}/` });
+      }
+      return parsed;
+    }
+
+    async function handleZipOrMixedUpload(files) {
+      if (!files || files.length === 0) return;
+
+      const fileList = Array.from(files);
+      const zipFile = fileList.find(f => f.name.toLowerCase().endsWith('.zip'));
+
+      if (zipFile) {
+        if (typeof JSZip === 'undefined') {
+          showToast('No se pudo cargar el lector de ZIP (revisa tu conexión a internet o sube los JSON manualmente).', 'error');
+          return;
+        }
+        el.statusZip.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Procesando ${escapeHtml(zipFile.name)}...`;
+        try {
+          const zip = await JSZip.loadAsync(zipFile);
+          const allPaths = Object.keys(zip.files).filter(p => !zip.files[p].dir);
+
+          const followerPaths = allPaths.filter(p => /(^|\/)followers(_\d+)?\.json$/i.test(p));
+          const followingPaths = allPaths.filter(p => /(^|\/)following(_\d+)?\.json$/i.test(p));
+          const pendingPaths = allPaths.filter(p => /(^|\/)pending_follow_requests\.json$/i.test(p));
+
+          // Detectar si descargaron HTML por error
+          const htmlExport = allPaths.some(p => /(^|\/)(followers_1|following)\.html$/i.test(p));
+          if (followerPaths.length === 0 && followingPaths.length === 0 && htmlExport) {
+            el.statusZip.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> ZIP en formato HTML (se requiere JSON)`;
+            showToast('Este ZIP está en formato HTML. Pide la descarga de nuevo en Instagram eligiendo formato JSON.', 'error');
+            return;
+          }
+
+          if (followerPaths.length === 0 || followingPaths.length === 0) {
+            el.statusZip.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> No se encontraron followers/following JSON en el ZIP`;
+            showToast('No encontramos followers_1.json y following.json dentro del ZIP. Verifica que marcaste "Seguidores y seguidos" en JSON.', 'error');
+            return;
+          }
+
+          let followersEntries = [];
+          for (const p of followerPaths) {
+            const txt = await zip.files[p].async('string');
+            followersEntries = followersEntries.concat(parseInstagramJson(JSON.parse(txt)));
+          }
+
+          let followingEntries = [];
+          for (const p of followingPaths) {
+            const txt = await zip.files[p].async('string');
+            followingEntries = followingEntries.concat(parseInstagramJson(JSON.parse(txt)));
+          }
+
+          let pendingEntries = [];
+          for (const p of pendingPaths) {
+            const txt = await zip.files[p].async('string');
+            pendingEntries = pendingEntries.concat(parsePendingRequestsJson(JSON.parse(txt)));
+          }
+
+          const followersMap = new Map();
+          for (const e of followersEntries) if (!followersMap.has(e.username)) followersMap.set(e.username, e);
+
+          const followingMap = new Map();
+          for (const e of followingEntries) if (!followingMap.has(e.username)) followingMap.set(e.username, e);
+
+          state.followers = Array.from(followersMap.keys());
+          state.followersDateRange = computeTimestampRange(followersEntries);
+          state.following = Array.from(followingMap.values());
+          state.pendingRequests = pendingEntries;
+          state.alertDismissed = false;
+          state.triageIndex = 0;
+          state.visibleLimit = PAGE_SIZE;
+          state.skippedInSession.clear();
+
+          saveState();
+          el.uploadBody.classList.add('hidden');
+          el.btnToggleUpload.textContent = 'Mostrar carga de archivos';
+          renderAll();
+
+          showToast(`¡ZIP leído! ${state.followers.length.toLocaleString('es-MX')} seguidores · ${state.following.length.toLocaleString('es-MX')} seguidos.`, 'success');
+        } catch (err) {
+          console.error('Error leyendo ZIP:', err);
+          el.statusZip.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Error al leer el archivo ZIP`;
+          showToast('No se pudo leer el archivo .zip. Intenta de nuevo o sube los JSON manualmente.', 'error');
+        }
+        return;
+      }
+
+      // Si arrastraron archivos .json directamente al recuadro principal
+      const followerFiles = fileList.filter(f => /follower/i.test(f.name) && f.name.endsWith('.json'));
+      const followingFiles = fileList.filter(f => /following/i.test(f.name) && f.name.endsWith('.json'));
+      if (followerFiles.length > 0) await handleFileUpload(followerFiles, 'followers');
+      if (followingFiles.length > 0) await handleFileUpload(followingFiles, 'following');
+      if (followerFiles.length === 0 && followingFiles.length === 0) {
+        showToast('Sube el archivo .zip de Instagram o los archivos followers_1.json y following.json.', 'warning');
+      }
+    }
+
+    async function handleFileUpload(files, type) {
+      if (!files || files.length === 0) return;
+      let combined = [];
+      let errorCount = 0;
+      for (const file of files) {
+        try {
+          combined = combined.concat(parseInstagramJson(JSON.parse(await file.text())));
+        } catch { errorCount++; }
+      }
+      if (combined.length === 0) {
+        showToast(`No se encontraron cuentas válidas en ${type === 'followers' ? 'seguidores' : 'seguidos'}.`, 'error');
+        return;
+      }
+      const map = new Map();
+      for (const entry of combined) if (!map.has(entry.username)) map.set(entry.username, entry);
+
+      if (type === 'followers') {
+        state.followers = Array.from(map.keys());
+        state.followersDateRange = computeTimestampRange(combined);
+        state.alertDismissed = false;
+        showToast(`Se cargaron ${state.followers.length.toLocaleString('es-MX')} seguidores.`, 'success');
+      } else {
+        state.following = Array.from(map.values());
+        state.alertDismissed = false;
+        showToast(`Se cargaron ${state.following.length.toLocaleString('es-MX')} seguidos.`, 'success');
+      }
+      if (errorCount > 0) showToast(`${errorCount} archivo(s) inválidos.`, 'warning');
+      state.triageIndex = 0;
+      state.visibleLimit = PAGE_SIZE;
+      state.skippedInSession.clear();
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // PERSISTENCIA Y RESPALDO
+    // =========================================================================
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          followers: state.followers,
+          followersDateRange: state.followersDateRange,
+          following: state.following,
+          pendingRequests: state.pendingRequests,
+          whitelist: state.whitelist,
+          unfollowed: state.unfollowed,
+          cancelledRequests: state.cancelledRequests,
+          dailyLog: state.dailyLog,
+          dailyLimit: state.dailyLimit,
+          lastUpdated: Date.now()
+        }));
+      } catch (e) {
+        console.error('Error guardando en localStorage:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.followers)) state.followers = parsed.followers;
+          if (parsed.followersDateRange) state.followersDateRange = parsed.followersDateRange;
+          if (Array.isArray(parsed.following)) state.following = parsed.following;
+          if (Array.isArray(parsed.pendingRequests)) state.pendingRequests = parsed.pendingRequests;
+          if (Array.isArray(parsed.whitelist)) state.whitelist = parsed.whitelist;
+          if (Array.isArray(parsed.unfollowed)) state.unfollowed = parsed.unfollowed;
+          if (Array.isArray(parsed.cancelledRequests)) state.cancelledRequests = parsed.cancelledRequests;
+          if (parsed.dailyLog) state.dailyLog = parsed.dailyLog;
+          if (parsed.dailyLimit) state.dailyLimit = Number(parsed.dailyLimit) || 50;
+        }
+      } catch (e) {
+        console.error('Error cargando localStorage:', e);
+      }
+      ensureDailyLogCurrent();
+    }
+
+    function exportBackup() {
+      const backup = {
+        app: 'IG Unfollow Radar',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        whitelist: state.whitelist,
+        unfollowed: state.unfollowed,
+        cancelledRequests: state.cancelledRequests,
+        dailyLog: state.dailyLog,
+        dailyLimit: state.dailyLimit,
+        followers: state.followers,
+        followersDateRange: state.followersDateRange,
+        following: state.following,
+        pendingRequests: state.pendingRequests
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ig-unfollow-radar-respaldo-${getTodayKey()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON exportado con éxito.', 'success');
+    }
+
+    async function importBackup(file) {
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (Array.isArray(data.whitelist)) state.whitelist = Array.from(new Set(data.whitelist));
+        if (Array.isArray(data.unfollowed)) state.unfollowed = Array.from(new Set(data.unfollowed));
+        if (Array.isArray(data.cancelledRequests)) state.cancelledRequests = Array.from(new Set(data.cancelledRequests));
+        if (Array.isArray(data.followers) && data.followers.length > 0) state.followers = data.followers;
+        if (data.followersDateRange) state.followersDateRange = data.followersDateRange;
+        if (Array.isArray(data.following) && data.following.length > 0) state.following = data.following;
+        if (Array.isArray(data.pendingRequests)) state.pendingRequests = data.pendingRequests;
+        if (data.dailyLog) state.dailyLog = data.dailyLog;
+        if (data.dailyLimit) state.dailyLimit = Number(data.dailyLimit) || 50;
+        ensureDailyLogCurrent();
+        saveState();
+        el.uploadBody.classList.add('hidden');
+        el.btnToggleUpload.textContent = 'Mostrar carga de archivos';
+        renderAll();
+        showToast('Respaldo importado correctamente.', 'success');
+      } catch {
+        showToast('El archivo de respaldo no es válido.', 'error');
+      }
+    }
+
+    function loadDemoData() {
+      const now = Math.floor(Date.now() / 1000);
+      const day = 86400;
+      const mutuals = [
+        'carlos_dev_mx', 'ana.perez99', 'luis_gym', 'fer_fotografia',
+        'diego.martinez', 'sofia_art', 'mateo_music', 'valeria.r'
+      ];
+      const nonFollowers = [
+        { username: 'openai_official', timestamp: now - day * 15 },
+        { username: 'camila.gomez02', timestamp: now - day * 22 },
+        { username: 'boston_dynamics_lab', timestamp: now - day * 95 },
+        { username: 'regio.parrillero', timestamp: now - day * 120 },
+        { username: 'midudev_code', timestamp: now - day * 140 },
+        { username: 'daniela.rojas_', timestamp: now - day * 180 },
+        { username: 'kfirbarpiano', timestamp: now - day * 210 },
+        { username: 'nasa_space_news', timestamp: now - day * 260 },
+        { username: 'regina.mendoza', timestamp: now - day * 320 },
+        { username: 'githubprojects', timestamp: now - day * 410 },
+        { username: 'skyshop.mexico', timestamp: now - day * 520 },
+        { username: 'fernanda.lopez.b', timestamp: now - day * 680 },
+        { username: 'cyber_security_daily', timestamp: now - day * 850 },
+        { username: 'andrea_sanchez04', timestamp: now - day * 1100 },
+        { username: 'synthwave_music_club', timestamp: now - day * 1450 },
+        { username: 'mariana.castillo_', timestamp: now - day * 1700 },
+        { username: 'design_studio_hq', timestamp: now - day * 1950 },
+        { username: 'itzel_morales', timestamp: now - day * 2200 }
+      ];
+      state.followers = [...mutuals, 'amigo_colegio', 'prima_laura'];
+      state.followersDateRange = { min: now - day * 2200, max: now };
+      state.following = [
+        ...mutuals.map((u, idx) => ({ username: u, timestamp: now - day * (idx * 30 + 10), href: `https://www.instagram.com/${u}/` })),
+        ...nonFollowers.map(item => ({ ...item, href: `https://www.instagram.com/${item.username}/` }))
+      ];
+      state.pendingRequests = [
+        { username: 'cuenta_privada_demo', name: 'Perfil Demo', timestamp: now - day * 90, href: 'https://www.instagram.com/cuenta_privada_demo/' },
+        { username: 'fotografia_urbana_mx', name: 'Foto Urbana', timestamp: now - day * 240, href: 'https://www.instagram.com/fotografia_urbana_mx/' }
+      ];
+      state.alertDismissed = false;
+      state.triageIndex = 0;
+      state.visibleLimit = PAGE_SIZE;
+      state.skippedInSession.clear();
+      saveState();
+      el.uploadBody.classList.add('hidden');
+      el.btnToggleUpload.textContent = 'Mostrar carga de archivos';
+      renderAll();
+      showToast('Datos Demo cargados. ¡Prueba los filtros o el Modo Triage!', 'success');
+    }
+
+    // =========================================================================
+    // CÁLCULO DE LISTAS Y ACCIONES
+    // =========================================================================
+
+    function getComputedData() {
+      const followersSet = new Set(state.followers);
+      const whitelistSet = new Set(state.whitelist);
+      const unfollowedSet = new Set(state.unfollowed);
+      const cancelledSet = new Set(state.cancelledRequests);
+
+      let mutualCount = 0;
+      const allNonFollowers = [];
+      for (const acc of state.following) {
+        if (followersSet.has(acc.username)) mutualCount++;
+        else allNonFollowers.push(acc);
+      }
+
+      const pending = [];
+      const whitelistList = [];
+      const unfollowedList = [];
+
+      for (const acc of allNonFollowers) {
+        const category = classifyAccount(acc.username);
+        const year = getYear(acc.timestamp);
+        const enriched = { ...acc, category, year };
+        if (whitelistSet.has(acc.username)) whitelistList.push(enriched);
+        else if (unfollowedSet.has(acc.username)) unfollowedList.push(enriched);
+        else pending.push(enriched);
+      }
+
+      const activeRequests = (state.pendingRequests || [])
+        .filter(r => !cancelledSet.has(r.username))
+        .map(r => ({ ...r, category: classifyAccount(r.username), year: getYear(r.timestamp) }));
+
+      return { mutualCount, allNonFollowers, pending, whitelistList, unfollowedList, activeRequests };
+    }
+
+    function matchesYearFilter(year, filter) {
+      if (filter === 'all') return true;
+      if (filter === 'old') return year > 0 && year <= 2021;
+      if (filter === '2022-2023') return year >= 2022 && year <= 2023;
+      return String(year) === filter;
+    }
+
+    function getTabBaseList(computed) {
+      if (state.activeTab === 'pending') return computed.pending;
+      if (state.activeTab === 'whitelist') return computed.whitelistList;
+      if (state.activeTab === 'unfollowed') return computed.unfollowedList;
+      if (state.activeTab === 'requests') return computed.activeRequests;
+      return [];
+    }
+
+    function getFilteredList(computed) {
+      let base = getTabBaseList(computed);
+      if (state.yearFilter !== 'all') base = base.filter(acc => matchesYearFilter(acc.year, state.yearFilter));
+
+      const catCounts = { all: base.length, personal: 0, tech: 0, brands: 0, arts: 0 };
+      for (const acc of base) if (catCounts[acc.category] !== undefined) catCounts[acc.category]++;
+
+      if (state.activeTab !== 'requests' && state.activeCategory !== 'all') {
+        base = base.filter(acc => acc.category === state.activeCategory);
+      }
+
+      const q = state.searchQuery.trim().toLowerCase().replace(/^@/, '');
+      if (q) base = base.filter(acc => acc.username.includes(q) || (acc.name && acc.name.toLowerCase().includes(q)));
+
+      const sorted = [...base];
+      if (state.sortBy === 'newest') sorted.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      else if (state.sortBy === 'oldest') sorted.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+      else if (state.sortBy === 'az') sorted.sort((a, b) => a.username.localeCompare(b.username));
+
+      return { list: sorted, catCounts };
+    }
+
+    function markAsWhitelist(username, recordUndo = true) {
+      if (recordUndo) {
+        state.undoStack.push({ type: 'account', username, prevWhitelist: state.whitelist.includes(username), prevUnfollowed: state.unfollowed.includes(username) });
+      }
+      if (!state.whitelist.includes(username)) state.whitelist.push(username);
+      state.unfollowed = state.unfollowed.filter(u => u !== username);
+      saveState();
+      renderAll();
+    }
+
+    function markAsUnfollowed(username, recordUndo = true) {
+      const wasAlreadyUnfollowed = state.unfollowed.includes(username);
+      if (recordUndo) {
+        state.undoStack.push({ type: 'account', username, prevWhitelist: state.whitelist.includes(username), prevUnfollowed: wasAlreadyUnfollowed });
+      }
+      if (!wasAlreadyUnfollowed) {
+        state.unfollowed.push(username);
+        incrementDailyCount(1);
+        if (state.dailyLog.count === state.dailyLimit) {
+          showToast(`¡Meta diaria de ${state.dailyLimit} alcanzada! Haz una pausa para evitar límites de Instagram.`, 'warning');
+        }
+      }
+      state.whitelist = state.whitelist.filter(u => u !== username);
+      saveState();
+      renderAll();
+    }
+
+    function markRequestCancelled(username) {
+      if (!state.cancelledRequests.includes(username)) {
+        state.cancelledRequests.push(username);
+        state.undoStack.push({ type: 'request', username });
+      }
+      saveState();
+      renderAll();
+      showToast(`Solicitud a @${username} marcada como cancelada.`, 'info');
+    }
+
+    function restoreToPending(username) {
+      const wasUnfollowed = state.unfollowed.includes(username);
+      state.whitelist = state.whitelist.filter(u => u !== username);
+      state.unfollowed = state.unfollowed.filter(u => u !== username);
+      if (wasUnfollowed) incrementDailyCount(-1);
+      saveState();
+      renderAll();
+      showToast(`@${username} regresó a Pendientes.`, 'info');
+    }
+
+    function undoLastAction() {
+      if (state.undoStack.length === 0) {
+        showToast('No hay acciones recientes para deshacer.', 'warning');
+        return;
+      }
+      const last = state.undoStack.pop();
+      if (last.type === 'request') {
+        state.cancelledRequests = state.cancelledRequests.filter(u => u !== last.username);
+      } else {
+        const isNowUnfollowed = state.unfollowed.includes(last.username);
+        state.whitelist = state.whitelist.filter(u => u !== last.username);
+        state.unfollowed = state.unfollowed.filter(u => u !== last.username);
+        if (last.prevWhitelist) state.whitelist.push(last.username);
+        if (last.prevUnfollowed) state.unfollowed.push(last.username);
+        if (isNowUnfollowed && !last.prevUnfollowed) incrementDailyCount(-1);
+        state.skippedInSession.delete(last.username);
+      }
+      saveState();
+      renderAll();
+      showToast(`Acción deshecha para @${last.username}.`, 'info');
+    }
+
+    function openInstagramProfile(username) {
+      window.open(`https://www.instagram.com/${encodeURIComponent(username)}/`, '_blank', 'noopener,noreferrer');
+    }
+
+    // =========================================================================
+    // RENDERIZADO
+    // =========================================================================
+
+    function renderUploadStatus() {
+      if (state.followers.length > 0) {
+        el.statusFollowers.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> <span class="text-emerald-400 font-semibold">${state.followers.length.toLocaleString('es-MX')} seguidores cargados</span>`;
+      } else {
+        el.statusFollowers.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-600"></span> Sin cargar`;
+      }
+      if (state.following.length > 0) {
+        el.statusFollowing.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> <span class="text-emerald-400 font-semibold">${state.following.length.toLocaleString('es-MX')} seguidos cargados</span>`;
+      } else {
+        el.statusFollowing.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-600"></span> Sin cargar`;
+      }
+
+      const hasBoth = state.followers.length > 0 && state.following.length > 0;
+      if (hasBoth) {
+        el.statusZip.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> <span class="text-emerald-300 font-semibold">${state.followers.length.toLocaleString('es-MX')} seguidores · ${state.following.length.toLocaleString('es-MX')} seguidos cargados</span>`;
+      } else {
+        el.statusZip.innerHTML = `<span class="w-2 h-2 rounded-full bg-cyan-400"></span> Haz clic o arrastra tu <code class="font-mono text-slate-200">instagram-*.zip</code> aquí`;
+      }
+      el.dashboardSection.classList.toggle('hidden', !hasBoth);
+      el.btnToggleUpload.classList.toggle('hidden', !hasBoth);
+
+      // Alerta de exportación incompleta (1 año)
+      const incomplete = hasBoth && !state.alertDismissed ? detectIncompleteExport() : null;
+      if (incomplete) {
+        el.incompleteText.innerHTML = `Tus seguidores cargados solo abarcan del <strong>${formatDate(incomplete.followersMin)}</strong> al <strong>${formatDate(incomplete.followersMax)}</strong>, mientras que tus seguidos empiezan el <strong>${formatDate(incomplete.followingMin)}</strong>. Si dejas de seguir con este archivo podrías borrar a seguidores reales anteriores a ${formatDate(incomplete.followersMin)}.`;
+        el.incompleteAlert.classList.remove('hidden');
+      } else {
+        el.incompleteAlert.classList.add('hidden');
+      }
+    }
+
+    function renderStats(computed) {
+      el.statFollowing.textContent = state.following.length.toLocaleString('es-MX');
+      el.statFollowers.textContent = state.followers.length.toLocaleString('es-MX');
+      el.statMutuals.textContent = computed.mutualCount.toLocaleString('es-MX');
+      el.statPending.textContent = computed.pending.length.toLocaleString('es-MX');
+      el.statWhitelist.textContent = computed.whitelistList.length.toLocaleString('es-MX');
+      el.statUnfollowed.textContent = computed.unfollowedList.length.toLocaleString('es-MX');
+
+      el.badgePending.textContent = computed.pending.length;
+      el.badgeWhitelist.textContent = computed.whitelistList.length;
+      el.badgeUnfollowed.textContent = computed.unfollowedList.length;
+      el.badgeRequests.textContent = computed.activeRequests.length;
+
+      const totalNonFollowers = computed.allNonFollowers.length;
+      const processed = computed.whitelistList.length + computed.unfollowedList.length;
+      const pct = totalNonFollowers > 0 ? Math.round((processed / totalNonFollowers) * 100) : 100;
+      el.progressLabel.textContent = `${pct}% (${processed.toLocaleString('es-MX')} / ${totalNonFollowers.toLocaleString('es-MX')})`;
+      el.progressBar.style.width = `${pct}%`;
+
+      ensureDailyLogCurrent();
+      el.dailyLimitSelect.value = String(state.dailyLimit);
+      const count = state.dailyLog.count;
+      const limit = state.dailyLimit;
+      const dailyPct = Math.min(100, Math.round((count / limit) * 100));
+      const daysLeft = computed.pending.length > 0 ? Math.ceil(computed.pending.length / limit) : 0;
+
+      el.dailyLabel.textContent = `${count} / ${limit} unfollows hoy`;
+      el.dailyEta.textContent = daysLeft > 0 ? `~${daysLeft} días a este ritmo` : '¡Limpieza completa!';
+      el.dailyBar.style.width = `${dailyPct}%`;
+
+      if (count >= limit) {
+        el.dailyLabel.className = 'font-mono font-semibold text-rose-400';
+        el.dailyBar.className = 'h-full bg-rose-500 transition-all duration-300 rounded-full';
+        el.dailyStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        el.dailyBatchCard.className = 'bg-slate-900/75 border border-rose-500/40 rounded-2xl p-4 space-y-2.5';
+        el.dailyTip.textContent = '⚠️ Meta diaria alcanzada. Recomendable descansar 1–2 horas o continuar mañana para evitar bloqueos de Instagram.';
+      } else if (dailyPct >= 70) {
+        el.dailyLabel.className = 'font-mono font-semibold text-amber-400';
+        el.dailyBar.className = 'h-full bg-amber-500 transition-all duration-300 rounded-full';
+        el.dailyStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        el.dailyBatchCard.className = 'bg-slate-900/75 border border-amber-500/30 rounded-2xl p-4 space-y-2.5';
+        el.dailyTip.textContent = `Cerca de tu meta diaria (${limit - count} restantes hoy). Haz pausas cortas entre bloques.`;
+      } else {
+        el.dailyLabel.className = 'font-mono font-semibold text-emerald-400';
+        el.dailyBar.className = 'h-full bg-emerald-500 transition-all duration-300 rounded-full';
+        el.dailyStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        el.dailyBatchCard.className = 'bg-slate-900/75 border border-slate-800 rounded-2xl p-4 space-y-2.5';
+        el.dailyTip.textContent = 'Ritmo seguro: haz pausas cortas entre bloques de 5–10 perfiles para evitar bloqueos temporales de Instagram.';
+      }
+    }
+
+    function renderControls(filteredList, catCounts) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.className = isActive
+          ? 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'
+          : 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-slate-950/60 text-slate-400 border border-slate-800 hover:text-slate-200 hover:border-slate-700';
+      });
+
+      const showCats = state.activeTab !== 'requests';
+      el.categoryBar.classList.toggle('hidden', !showCats);
+      if (showCats) {
+        el.catCountAll.textContent = catCounts.all;
+        el.catCountPersonal.textContent = catCounts.personal;
+        el.catCountTech.textContent = catCounts.tech;
+        el.catCountBrands.textContent = catCounts.brands;
+        el.catCountArts.textContent = catCounts.arts;
+
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+          const isActive = btn.dataset.cat === state.activeCategory;
+          btn.className = isActive
+            ? 'cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-violet-500/20 text-violet-200 border border-violet-500/40'
+            : 'cat-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-slate-950/60 text-slate-400 border border-slate-800 hover:text-slate-200';
+        });
+      }
+
+      const isList = state.viewMode === 'list';
+      el.modeListBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${isList ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`;
+      el.modeTriageBtn.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${!isList ? 'bg-gradient-to-r from-cyan-600 to-violet-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`;
+
+      const canBulk = state.activeTab === 'pending' && filteredList.length > 0;
+      el.btnBulkWhitelist.classList.toggle('hidden', !canBulk);
+      el.bulkCount.textContent = filteredList.length;
+
+      const canOpenBatch = isList && (state.activeTab === 'pending' || state.activeTab === 'requests') && filteredList.length > 0;
+      el.btnOpenBatch.classList.toggle('hidden', !canOpenBatch);
+    }
+
+    function renderListView(filteredList) {
+      if (filteredList.length === 0) {
+        el.viewList.innerHTML = `
+          <div class="py-12 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-950/40">
+            <p class="text-slate-300 font-semibold text-sm">No hay cuentas en esta vista</p>
+            <p class="text-slate-500 text-xs mt-1">Prueba cambiando de categoría, año o limpiando el buscador.</p>
+          </div>
+        `;
+        el.paginationBar.classList.add('hidden');
+        return;
+      }
+
+      const slice = filteredList.slice(0, state.visibleLimit);
+      el.viewList.innerHTML = slice.map(acc => {
+        const initials = acc.username.slice(0, 2).toUpperCase();
+        const catMeta = CATEGORY_META[acc.category] || CATEGORY_META.personal;
+        const catBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${catMeta.cls}">${catMeta.label}</span>`;
+
+        let actionButtons = '';
+        if (state.activeTab === 'pending') {
+          actionButtons = `
+            <button onclick="openInstagramProfile('${escapeHtml(acc.username)}')" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              Ver Perfil
+            </button>
+            <button onclick="markAsWhitelist('${escapeHtml(acc.username)}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 transition">
+              Mantener
+            </button>
+            <button onclick="markAsUnfollowed('${escapeHtml(acc.username)}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 transition">
+              Ya dejé de seguir
+            </button>
+          `;
+        } else if (state.activeTab === 'requests') {
+          actionButtons = `
+            <button onclick="openInstagramProfile('${escapeHtml(acc.username)}')" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Ver Perfil</button>
+            <button onclick="markRequestCancelled('${escapeHtml(acc.username)}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 transition">Solicitud cancelada</button>
+          `;
+        } else {
+          actionButtons = `
+            <button onclick="openInstagramProfile('${escapeHtml(acc.username)}')" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Ver Perfil</button>
+            <button onclick="restoreToPending('${escapeHtml(acc.username)}')" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">Devolver a Pendientes</button>
+          `;
+        }
+
+        const subtitle = state.activeTab === 'requests'
+          ? `${acc.name ? escapeHtml(acc.name) + ' · ' : ''}Solicitud enviada el ${formatDate(acc.timestamp)}`
+          : `Seguido el ${formatDate(acc.timestamp)}`;
+
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80 hover:border-slate-700 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-cyan-300 shrink-0">${escapeHtml(initials)}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <a href="https://www.instagram.com/${encodeURIComponent(acc.username)}/" target="_blank" rel="noopener noreferrer" class="font-mono text-sm font-semibold text-white hover:text-cyan-400 truncate transition">@${escapeHtml(acc.username)}</a>
+                  ${state.activeTab !== 'requests' ? catBadge : ''}
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${subtitle}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap sm:justify-end">${actionButtons}</div>
+          </div>
+        `;
+      }).join('');
+
+      el.paginationBar.classList.remove('hidden');
+      el.paginationInfo.textContent = `Mostrando ${slice.length.toLocaleString('es-MX')} de ${filteredList.length.toLocaleString('es-MX')} cuentas`;
+      el.btnLoadMore.classList.toggle('hidden', slice.length >= filteredList.length);
+    }
+
+    function getTriageQueue(filteredList) {
+      const unskipped = filteredList.filter(acc => !state.skippedInSession.has(acc.username));
+      return unskipped.length > 0 ? unskipped : filteredList;
+    }
+
+    function renderTriageView(filteredList) {
+      el.paginationBar.classList.add('hidden');
+      const queue = getTriageQueue(filteredList);
+      if (queue.length === 0) {
+        el.viewTriage.innerHTML = `
+          <div class="py-14 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-950/40 max-w-xl mx-auto">
+            <p class="text-white font-bold text-base">¡Lista despejada!</p>
+            <p class="text-slate-400 text-xs sm:text-sm mt-1">No quedan cuentas por revisar con los filtros actuales.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.triageIndex >= queue.length) state.triageIndex = 0;
+      const current = queue[state.triageIndex];
+      const initials = current.username.slice(0, 2).toUpperCase();
+      const catMeta = CATEGORY_META[current.category] || CATEGORY_META.personal;
+
+      el.viewTriage.innerHTML = `
+        <div class="max-w-xl mx-auto space-y-5">
+          <div class="bg-slate-950 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-center relative overflow-hidden">
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-6">
+              <span class="font-mono">Cuenta ${state.triageIndex + 1} de ${queue.length}</span>
+              <span class="px-2.5 py-1 rounded-full border font-medium ${catMeta.cls}">${catMeta.label}</span>
+            </div>
+
+            <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-600/20 border border-cyan-500/30 flex items-center justify-center font-mono text-2xl font-extrabold text-cyan-300 mx-auto mb-4 shadow-lg">${escapeHtml(initials)}</div>
+            <h3 class="font-mono text-xl sm:text-2xl font-extrabold text-white break-all">@${escapeHtml(current.username)}</h3>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1.5">Empezaste a seguirla el <span class="text-slate-200 font-medium">${formatDate(current.timestamp)}</span></p>
+
+            <div class="mt-6">
+              <button onclick="openInstagramProfile('${escapeHtml(current.username)}')" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-cyan-600 to-violet-600 hover:from-cyan-500 hover:to-violet-500 text-white font-semibold text-sm transition shadow-lg shadow-cyan-900/30 inline-flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                Abrir perfil en Instagram (O / Espacio)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mt-4">
+              <button onclick="triageAction('unfollow')" class="py-3.5 px-4 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-sm transition flex flex-col items-center gap-1">
+                <span>Ya dejé de seguir</span>
+                <span class="text-[11px] font-mono text-rose-400/80">[ U ] o [ ← ]</span>
+              </button>
+              <button onclick="triageAction('whitelist')" class="py-3.5 px-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-sm transition flex flex-col items-center gap-1">
+                <span>Mantener (Whitelist)</span>
+                <span class="text-[11px] font-mono text-emerald-400/80">[ K ] o [ → ]</span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-center gap-4 mt-5 pt-4 border-t border-slate-800/80">
+              <button onclick="triageAction('skip')" class="text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-1.5">
+                Saltar <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px]">S / ↓</kbd>
+              </button>
+              <span class="text-slate-700">·</span>
+              <button onclick="undoLastAction()" class="text-xs font-medium text-slate-400 hover:text-cyan-300 transition flex items-center gap-1.5">
+                Deshacer <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px]">Z</kbd>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function triageAction(action) {
+      const computed = getComputedData();
+      const { list } = getFilteredList(computed);
+      const queue = getTriageQueue(list);
+      if (queue.length === 0) return;
+      const current = queue[state.triageIndex % queue.length];
+      if (!current) return;
+
+      if (action === 'open') openInstagramProfile(current.username);
+      else if (action === 'whitelist') {
+        markAsWhitelist(current.username);
+        showToast(`@${current.username} guardado en Whitelist.`, 'success');
+      } else if (action === 'unfollow') {
+        if (state.activeTab === 'requests') markRequestCancelled(current.username);
+        else {
+          markAsUnfollowed(current.username);
+          showToast(`@${current.username} marcado como dejado de seguir.`, 'info');
+        }
+      } else if (action === 'skip') {
+        state.skippedInSession.add(current.username);
+        state.triageIndex = (state.triageIndex + 1) % Math.max(1, queue.length);
+        renderAll();
+      }
+    }
+
+    function renderAll() {
+      renderUploadStatus();
+      if (state.followers.length === 0 || state.following.length === 0) return;
+
+      const computed = getComputedData();
+      const { list, catCounts } = getFilteredList(computed);
+      renderStats(computed);
+      renderControls(list, catCounts);
+
+      if (state.viewMode === 'list') {
+        el.viewList.classList.remove('hidden');
+        el.viewTriage.classList.add('hidden');
+        renderListView(list);
+      } else {
+        el.viewList.classList.add('hidden');
+        el.viewTriage.classList.remove('hidden');
+        renderTriageView(list);
+      }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+
+    function setupDropzone(dropEl, inputEl, handler) {
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropEl.addEventListener(evt, e => { e.preventDefault(); dropEl.classList.add('dropzone-active'); });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        dropEl.addEventListener(evt, e => { e.preventDefault(); dropEl.classList.remove('dropzone-active'); });
+      });
+      dropEl.addEventListener('drop', e => handler(e.dataTransfer.files));
+      inputEl.addEventListener('change', e => { handler(e.target.files); inputEl.value = ''; });
+    }
+
+    setupDropzone(el.dropZip, el.inputZip, handleZipOrMixedUpload);
+    setupDropzone(el.dropFollowers, el.inputFollowers, files => handleFileUpload(files, 'followers'));
+    setupDropzone(el.dropFollowing, el.inputFollowing, files => handleFileUpload(files, 'following'));
+
+    el.btnLoadDemo.addEventListener('click', loadDemoData);
+    el.btnDismissAlert.addEventListener('click', () => { state.alertDismissed = true; renderUploadStatus(); });
+
+    el.btnToggleUpload.addEventListener('click', () => {
+      const hidden = el.uploadBody.classList.toggle('hidden');
+      el.btnToggleUpload.textContent = hidden ? 'Mostrar carga de archivos' : 'Ocultar panel';
+    });
+
+    el.btnExportBackup.addEventListener('click', exportBackup);
+    el.inputImportBackup.addEventListener('change', e => { importBackup(e.target.files[0]); e.target.value = ''; });
+
+    el.btnResetData.addEventListener('click', () => {
+      openConfirmModal(
+        '¿Reiniciar todos los datos?',
+        'Se borrarán los archivos cargados, tu Whitelist y tu progreso en este navegador. Exporta un respaldo antes si quieres conservarlos.',
+        () => {
+          localStorage.removeItem(STORAGE_KEY);
+          state.followers = [];
+          state.followersDateRange = null;
+          state.following = [];
+          state.pendingRequests = [];
+          state.whitelist = [];
+          state.unfollowed = [];
+          state.cancelledRequests = [];
+          state.undoStack = [];
+          state.alertDismissed = false;
+          state.dailyLog = { date: getTodayKey(), count: 0 };
+          state.skippedInSession.clear();
+          el.uploadBody.classList.remove('hidden');
+          renderAll();
+          showToast('Datos reiniciados correctamente.', 'info');
+        }
+      );
+    });
+
+    el.dailyLimitSelect.addEventListener('change', e => { state.dailyLimit = Number(e.target.value) || 50; saveState(); renderAll(); });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => { state.activeTab = btn.dataset.tab; state.triageIndex = 0; state.visibleLimit = PAGE_SIZE; renderAll(); });
+    });
+
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => { state.activeCategory = btn.dataset.cat; state.triageIndex = 0; state.visibleLimit = PAGE_SIZE; renderAll(); });
+    });
+
+    el.modeListBtn.addEventListener('click', () => { state.viewMode = 'list'; renderAll(); });
+    el.modeTriageBtn.addEventListener('click', () => { state.viewMode = 'triage'; state.triageIndex = 0; renderAll(); });
+    el.searchInput.addEventListener('input', e => { state.searchQuery = e.target.value; state.triageIndex = 0; state.visibleLimit = PAGE_SIZE; renderAll(); });
+    el.yearSelect.addEventListener('change', e => { state.yearFilter = e.target.value; state.triageIndex = 0; state.visibleLimit = PAGE_SIZE; renderAll(); });
+    el.sortSelect.addEventListener('change', e => { state.sortBy = e.target.value; state.triageIndex = 0; state.visibleLimit = PAGE_SIZE; renderAll(); });
+    el.btnLoadMore.addEventListener('click', () => { state.visibleLimit += PAGE_SIZE; renderAll(); });
+
+    el.btnOpenBatch.addEventListener('click', () => {
+      const computed = getComputedData();
+      const { list } = getFilteredList(computed);
+      const batch = list.slice(0, 5);
+      if (batch.length === 0) return;
+      batch.forEach(acc => openInstagramProfile(acc.username));
+      showToast(`Se abrieron ${batch.length} perfiles en pestañas nuevas. Si el navegador bloqueó ventanas emergentes, permítelas para esta página.`, 'info');
+    });
+
+    el.btnBulkWhitelist.addEventListener('click', () => {
+      const computed = getComputedData();
+      const { list } = getFilteredList(computed);
+      if (list.length === 0) return;
+      openConfirmModal(
+        `¿Mandar ${list.length} cuentas a Whitelist?`,
+        'Todas las cuentas visibles con tus filtros actuales pasarán a tu lista VIP/Mantener y saldrán de Pendientes.',
+        () => {
+          for (const acc of list) if (!state.whitelist.includes(acc.username)) state.whitelist.push(acc.username);
+          saveState();
+          renderAll();
+          showToast(`${list.length} cuentas movidas a Whitelist.`, 'success');
+        }
+      );
+    });
+
+    document.addEventListener('keydown', e => {
+      if (state.viewMode !== 'triage') return;
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (!el.confirmModal.classList.contains('hidden')) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'o' || e.code === 'Space') { e.preventDefault(); triageAction('open'); }
+      else if (key === 'k' || e.key === 'ArrowRight') { e.preventDefault(); triageAction('whitelist'); }
+      else if (key === 'u' || e.key === 'ArrowLeft') { e.preventDefault(); triageAction('unfollow'); }
+      else if (key === 's' || e.key === 'ArrowDown') { e.preventDefault(); triageAction('skip'); }
+      else if (key === 'z') { e.preventDefault(); undoLastAction(); }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      if (state.followers.length > 0 && state.following.length > 0) {
+        el.uploadBody.classList.add('hidden');
+        el.btnToggleUpload.textContent = 'Mostrar carga de archivos';
+      }
+      renderAll();
+    });
+  </script>
+</body>
+</html>
